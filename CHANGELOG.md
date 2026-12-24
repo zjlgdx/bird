@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Account-scoped request pacing shared across processes, with server cooldowns kept per endpoint and announced on stderr. Ported from [transitive-bullshit/bird](https://github.com/transitive-bullshit/bird) 0.7.1 — thanks @transitive-bullshit.
+
+### Fixed
+- Paging follows the cursor X sends in `TimelineReplaceEntry` from page 2 on. `search --all` used to stop silently at 40 posts.
+
 ## 0.8.0 — 2026-01-19
 
 ### Added

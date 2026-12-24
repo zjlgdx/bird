@@ -766,12 +766,13 @@ export function extractCursorFromInstructions(
         entries?: Array<{
           content?: unknown;
         }>;
+        entry?: { content?: unknown };
       }>
     | undefined,
   cursorType = 'Bottom',
 ): string | undefined {
   for (const instruction of instructions ?? []) {
-    for (const entry of instruction.entries ?? []) {
+    for (const entry of [...(instruction.entries ?? []), ...(instruction.entry ? [instruction.entry] : [])]) {
       const content = entry.content as { cursorType?: unknown; value?: unknown } | undefined;
       if (content?.cursorType === cursorType && typeof content.value === 'string' && content.value.length > 0) {
         return content.value;

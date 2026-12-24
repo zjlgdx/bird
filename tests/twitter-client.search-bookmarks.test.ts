@@ -203,6 +203,53 @@ describe('TwitterClient search', () => {
     expect(secondVars.cursor).toBe('cursor-1');
   });
 
+  it('follows the cursor X puts in TimelineReplaceEntry from page 2 on', async () => {
+    const tweet = (id: string) => ({
+      entryId: `tweet-${id}`,
+      content: {
+        itemContent: {
+          tweet_results: {
+            result: {
+              rest_id: id,
+              legacy: { full_text: `tweet ${id}` },
+              core: { user_results: { result: { legacy: { screen_name: 'root', name: 'Root' } } } },
+            },
+          },
+        },
+      },
+    });
+    const cursor = (cursorType: string, value: string) => ({ content: { cursorType, value } });
+    const pages = [
+      [{ type: 'TimelineAddEntries', entries: [tweet('1'), cursor('Top', 't1'), cursor('Bottom', 'b1')] }],
+      [
+        { type: 'TimelineAddEntries', entries: [tweet('2')] },
+        { type: 'TimelineReplaceEntry', entry: cursor('Top', 't2') },
+        { type: 'TimelineReplaceEntry', entry: cursor('Bottom', 'b2') },
+      ],
+      [
+        { type: 'TimelineAddEntries', entries: [tweet('3')] },
+        { type: 'TimelineReplaceEntry', entry: cursor('Bottom', 'b3') },
+      ],
+    ];
+    for (const instructions of pages) {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { search_by_raw_query: { search_timeline: { timeline: { instructions } } } } }),
+      });
+    }
+
+    const client = new TwitterClient({ cookies: validCookies });
+    const result = await client.getAllSearchResults('needle', { maxPages: 3 });
+
+    expect(result.success && result.tweets.map((t) => t.id)).toEqual(['1', '2', '3']);
+    expect(result.success && result.nextCursor).toBe('b3');
+    const sent = mockFetch.mock.calls.map(
+      ([url]) => JSON.parse(new URL(String(url)).searchParams.get('variables') ?? '{}').cursor,
+    );
+    expect(sent).toEqual([undefined, 'b1', 'b2']);
+  });
+
   it('stops paginating when the cursor repeats', async () => {
     const makeSearchEntry = (id: string) => ({
       content: {

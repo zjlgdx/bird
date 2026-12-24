@@ -2,7 +2,7 @@
 
 > ## ⚠️ Maintained fork — install from source only
 >
-> This is **geekavan/bird**, a self-maintained fork. The upstream project (`steipete/bird`) was removed from GitHub
+> This is **zjlgdx/bird**, a self-maintained fork. The upstream project (`steipete/bird`) was removed from GitHub
 > and `@steipete/bird` is deprecated on npm. History is based on
 > [XARKUR/bird](https://github.com/XARKUR/bird) (upstream history up to 0.8.0, verified against an independent backup).
 >
@@ -10,7 +10,7 @@
 > unmaintained upstream build without this fork's fixes. Install this fork from source:
 >
 > ```bash
-> git clone https://github.com/geekavan/bird.git && cd bird
+> git clone https://github.com/zjlgdx/bird.git && cd bird
 > git checkout nix-build
 > pnpm install --frozen-lockfile
 > pnpm run build:dist
@@ -28,6 +28,10 @@
 >   HomeLatestTimeline, UserTweets, UserArticlesTweets and List* operations).
 > - Retweets return the retweeted post's full text instead of the truncated `RT @user: …` (140 chars).
 > - Promoted (ad) entries are dropped from timelines; `home` no longer requests promoted content.
+> - Paging no longer stops after two pages: from page 2 on, X sends the cursor in `TimelineReplaceEntry`, which was
+>   ignored, so `search --all` returned at most 40 posts.
+> - Requests are paced per account across processes, and a used-up quota is waited out per endpoint (ported from
+>   [transitive-bullshit/bird](https://github.com/transitive-bullshit/bird)). See [Rate limits](#rate-limits).
 > - Known broken: `whoami` (X no longer serves the account endpoints it relies on); reading commands are unaffected.
 >
 > **Maintenance** when X rotates GraphQL query IDs and reads start failing:
@@ -302,6 +306,18 @@ Environment shortcuts:
 - `BIRD_TIMEOUT_MS`
 - `BIRD_COOKIE_TIMEOUT_MS`
 - `BIRD_QUOTE_DEPTH`
+- `BIRD_RATE_LIMIT_DIR`
+
+## Rate limits
+
+X counts requests per account and per endpoint in 15-minute windows. Measured on 2026-12-24: `SearchTimeline` 50,
+`UserTweets` 50, `UserByScreenName` 150, `TweetDetail` 300. One search page is one request and holds 20 posts.
+
+- At least 100 ms between requests and 5 s between searches, shared by every `bird` process that uses the account.
+- When X reports that an endpoint's quota is used up, later requests to that endpoint wait until it resets, which can
+  take 15 minutes; `bird` says so on stderr. Other endpoints keep working. A 429 without quota headers holds them all.
+- State is kept in `~/.config/bird/rate-limits/` (override: `BIRD_RATE_LIMIT_DIR`), in files named after a SHA-256 of
+  the auth token. They contain timestamps only.
 
 ## Output
 
@@ -421,5 +437,5 @@ pnpm run lint
 
 ## Notes
 
-- GraphQL uses internal X endpoints and can be rate limited (429).
+- GraphQL uses internal X endpoints and can be rate limited (429). See [Rate limits](#rate-limits).
 - Query IDs rotate; refresh at runtime with `bird query-ids --fresh` (or update the baked baseline via `pnpm run graphql:update`).
